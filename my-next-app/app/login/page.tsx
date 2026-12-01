@@ -21,7 +21,8 @@ export default function Login() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    const result = new URLSearchParams(window.location.search).get('google');
+    const query = new URLSearchParams(window.location.search);
+    const result = query.get('google');
     if (!result) return;
     window.history.replaceState(null, '', '/login');
 
@@ -31,7 +32,7 @@ export default function Login() {
     }
 
     setFinishing(true);
-    authApi.completeGoogleSession()
+    authApi.completeGoogleSession(query.get('flow') ?? undefined)
       .then(({ access_token, user }) => {
         saveSession(access_token, user);
         router.replace('/day');

@@ -190,8 +190,8 @@ export const taskApi = {
 
 // Auth API
 export const authApi = {
-  completeGoogleSession: async () => {
-    const response = await api.post<{ access_token: string; user: SessionUser }>(googleSessionPath, {});
+  completeGoogleSession: async (flow?: string) => {
+    const response = await api.post<{ access_token: string; user: SessionUser }>(googleSessionPath, { flow });
     return response.data;
   },
 };

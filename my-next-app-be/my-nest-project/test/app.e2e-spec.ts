@@ -13,6 +13,7 @@ import { User, UserRole, UserStatus } from '../src/modules/users/user.schema';
 import { UsersService } from '../src/modules/users/users.service';
 
 const origin = 'http://localhost:3000';
+const appHost = new URL(origin).host;
 const redirectUri = origin + '/api/auth/google/callback';
 const clientId = 'test-client.apps.googleusercontent.com';
 
@@ -67,15 +68,21 @@ describe('App HTTP API (e2e)', () => {
       .expect(404);
   });
 
+  it('redirects an alternate host before issuing an OAuth flow cookie', async () => {
+    const start = await request(app.getHttpServer()).get('/api/auth/google').set('Host', 'planning-preview.example')
+      .expect(303).expect('Location', origin + '/api/auth/google');
+    expect(start.headers['set-cookie']).toBeUndefined();
+  });
+
   it('uses a short-lived browser state and rejects a cancelled callback safely', async () => {
     const browser = request.agent(app.getHttpServer());
-    const start = await browser.get('/api/auth/google').expect(303);
+    const start = await browser.get('/api/auth/google').set('Host', appHost).expect(303);
     const google = new URL(start.headers.location as string);
     expect(google.origin).toBe('https://accounts.google.com');
     expect(google.searchParams.get('redirect_uri')).toBe(redirectUri);
     expect(google.searchParams.get('code_challenge_method')).toBe('S256');
     expect(google.searchParams.get('client_secret')).toBeNull();
-    expect(start.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringMatching(/peak_google_flow=.*HttpOnly.*SameSite=Lax/)]));
+    expect(start.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringMatching(/peak_google_flow_[A-Za-z0-9_-]{43}=.*HttpOnly.*SameSite=Lax/)]));
     await browser.get('/api/auth/google/callback')
       .query({ state: google.searchParams.get('state'), error: 'access_denied' })
       .expect(303).expect('Location', '/login?google=cancelled');
@@ -84,9 +91,22 @@ describe('App HTTP API (e2e)', () => {
       .expect(303).expect('Location', '/login?google=expired');
   });
 
+  it('keeps simultaneous Google sign-ins independent even if a stale callback arrives', async () => {
+    const browser = request.agent(app.getHttpServer());
+    const first = await browser.get('/api/auth/google').set('Host', appHost).expect(303);
+    const second = await browser.get('/api/auth/google').set('Host', appHost).expect(303);
+    const states = [first, second].map(start => new URL(start.headers.location as string).searchParams.get('state'));
+    await browser.get('/api/auth/google/callback').query({ state: 'a'.repeat(43), error: 'access_denied' })
+      .expect(303).expect('Location', '/login?google=expired');
+    for (const state of states) {
+      await browser.get('/api/auth/google/callback').query({ state, error: 'access_denied' })
+        .expect(303).expect('Location', '/login?google=cancelled');
+    }
+  });
+
   it('exchanges a verified Google identity for an application session', async () => {
     const browser = request.agent(app.getHttpServer());
-    const start = await browser.get('/api/auth/google').expect(303);
+    const start = await browser.get('/api/auth/google').set('Host', appHost).expect(303);
     const google = new URL(start.headers.location as string);
     const state = google.searchParams.get('state')!;
     const nonce = google.searchParams.get('nonce')!;
@@ -120,7 +140,7 @@ describe('App HTTP API (e2e)', () => {
     jest.spyOn(users, 'findById').mockResolvedValue(user);
 
     const callback = await browser.get('/api/auth/google/callback').query({ state, code: 'test-code' })
-      .expect(303).expect('Location', '/login?google=ready');
+      .expect(303).expect('Location', '/login?google=ready&flow=' + state);
     expect(token).toHaveBeenCalledWith({ code: 'test-code', codeVerifier: expect.any(String) });
     expect(verification).toHaveBeenCalledWith({ idToken: 'test-google-id-token', audience: clientId });
     expect(link).toHaveBeenCalledWith({
@@ -128,8 +148,10 @@ describe('App HTTP API (e2e)', () => {
     });
     expect(callback.headers.location).not.toContain('token');
 
-    await browser.post('/api/auth/google/session').set('Origin', 'https://other.example').expect(403);
-    const session = await browser.post('/api/auth/google/session').set('Origin', origin).expect(200);
+    await browser.get('/api/auth/google').set('Host', appHost).expect(303);
+    await browser.post('/api/auth/google/session').set('Origin', 'https://other.example').send({ flow: state }).expect(403);
+    await browser.post('/api/auth/google/session').set('Origin', origin).send({ flow: 'a'.repeat(43) }).expect(401);
+    const session = await browser.post('/api/auth/google/session').set('Origin', origin).send({ flow: state }).expect(200);
     const { access_token, user: signedInUser } = session.body as {
       access_token: string;
       user: { id: string; email: string };
@@ -139,6 +161,6 @@ describe('App HTTP API (e2e)', () => {
 
     await browser.get('/api/users/' + user._id.toString())
       .set('Authorization', 'Bearer ' + access_token).expect(200);
-    await browser.post('/api/auth/google/session').set('Origin', origin).expect(401);
+    await browser.post('/api/auth/google/session').set('Origin', origin).send({ flow: state }).expect(401);
   });
 });

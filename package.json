@@ -1,0 +1,20 @@
+{
+  "name": "project-app-planning",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0"
+  },
+  "workspaces": [
+    "my-next-app",
+    "my-next-app-be/my-nest-project"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w my-next-app",
+    "dev:api": "npm run start:dev -w my-nest-project",
+    "build": "npm run build -w my-next-app",
+    "start": "npm run start -w my-next-app",
+    "lint": "npm run lint -w my-next-app",
+    "typecheck": "npm run build -w my-nest-project && npm run typecheck -w my-next-app",
+    "test": "npm test -w my-nest-project"
+  }
+}

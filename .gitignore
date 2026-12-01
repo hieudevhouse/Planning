@@ -1,0 +1,17 @@
+node_modules/
+.npm-cache/
+.next/
+dist/
+coverage/
+.vercel/
+.env*
+*.env
+*.env.*
+*.tsbuildinfo
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+client_secret*.json
+/release/

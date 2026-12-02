@@ -5,6 +5,10 @@ import Feedback from '@/components/layout/Feedback';
 export const metadata: Metadata = {
   title: "Planning",
   description: "Lên lịch công việc, theo dõi mục tiêu và quản lý chi tiêu.",
+  icons: {
+    icon: { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+    apple: { url: "/planning-mark.png", sizes: "180x180", type: "image/png" },
+  },
 };
 
 export const viewport: Viewport = { themeColor: '#080d16' };

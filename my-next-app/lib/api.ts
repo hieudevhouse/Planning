@@ -44,7 +44,7 @@ export const remindersRead = workspaceRead<DailyReminders>('/statistics/reminder
 export const reminderChangeEvent = 'planning:reminders-changed';
 
 api.interceptors.request.use((config) => {
-  if (config.url === googleSessionPath) return config;
+  if (config.url === googleSessionPath || config.url?.startsWith('/auth/passkey/login/')) return config;
 
   const token = getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;

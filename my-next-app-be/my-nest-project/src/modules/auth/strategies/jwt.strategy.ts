@@ -23,7 +23,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: { sub: string }) {
+  async validate(payload: { sub: string; iat?: number; loginBinding?: string }) {
     const user = await this.usersService.findById(payload.sub);
 
     if (!user || user.status !== UserStatus.ACTIVE) {
@@ -34,6 +34,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      issuedAt: payload.iat,
+      loginBinding: payload.loginBinding,
     };
   }
 }

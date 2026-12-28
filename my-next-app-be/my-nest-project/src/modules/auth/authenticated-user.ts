@@ -5,6 +5,8 @@ export interface AuthenticatedUser {
   userId: string;
   email: string;
   role: UserRole;
+  issuedAt?: number;
+  loginBinding?: string;
 }
 
 export function requireAdmin(user: AuthenticatedUser) {

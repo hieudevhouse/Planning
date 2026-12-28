@@ -15,6 +15,7 @@ import {
 import { timingSafeEqual } from 'node:crypto';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { bindRecentLogin, readCookie } from './auth-cookies';
 import { GOOGLE_TICKET_TTL_SECONDS } from './auth-token';
 
 const FLOW_TTL_MS = 10 * 60 * 1000;
@@ -29,14 +30,6 @@ function cookieSettings(redirect: URL, purpose: 'flow' | 'ticket', state?: strin
     sameSite: purpose === 'flow' ? 'lax' : 'strict',
   };
   return { name, options };
-}
-
-function readCookie(request: Request, name: string) {
-  const prefix = name + '=';
-  return request.headers.cookie?.split(';')
-    .map(part => part.trim())
-    .find(part => part.startsWith(prefix))
-    ?.slice(prefix.length);
 }
 
 function isState(value: unknown): value is string {
@@ -123,7 +116,7 @@ export class AuthController {
     const credential = readCookie(request, ticket.name);
     response.clearCookie(ticket.name, ticket.options);
     if (!credential) throw new UnauthorizedException('Phiên đăng nhập Google đã hết hạn');
-    return this.auth.exchangeGoogleTicket(credential);
+    return this.auth.exchangeGoogleTicket(credential, () => bindRecentLogin(response, oauth.redirect.protocol === 'https:'));
   }
 
   private redirect(response: Response, status: string) {

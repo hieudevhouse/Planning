@@ -104,7 +104,7 @@ export class AuthService {
     });
   }
 
-  async exchangeGoogleTicket(ticket: string) {
+  async exchangeGoogleTicket(ticket: string, bindLogin: () => string) {
     let userId: string;
     try {
       const { sub } = await this.jwt.verifyAsync<{ sub?: string }>(ticket, {
@@ -118,12 +118,16 @@ export class AuthService {
       throw new UnauthorizedException('Phiên đăng nhập Google đã hết hạn');
     }
 
+    return this.issueSession(userId, bindLogin);
+  }
+
+  async issueSession(userId: string, bindLogin: () => string) {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException('Tài khoản không còn khả dụng');
     this.requireActive(user);
     const id = user._id.toString();
     return {
-      access_token: await this.jwt.signAsync({ sub: id }),
+      access_token: await this.jwt.signAsync({ sub: id, loginBinding: bindLogin() }),
       user: { id, email: user.email, name: user.name, role: user.role, status: user.status },
     };
   }

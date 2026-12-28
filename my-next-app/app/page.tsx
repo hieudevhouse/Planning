@@ -23,7 +23,7 @@ export default function Home() {
           <div className="hero-copy">
             <h1 id="landing-title">Lên kế hoạch.<br /><span className="hero-accent">Tiến từng bước.</span></h1>
             <p>Sắp xếp công việc, theo dõi mục tiêu và quản lý chi tiêu trong một không gian cá nhân.</p>
-            <Link className="action primary" href="/login">Đăng nhập với Google</Link>
+            <Link className="action primary" href="/login">Đăng nhập</Link>
           </div>
           <div className="hero-visual">
             <Image src="/planning-studio.webp" alt="" fill priority unoptimized />

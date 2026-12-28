@@ -315,6 +315,14 @@ select.control { appearance: none; padding-inline-end: 2.15rem; background-image
 .auth-panel h1 { font-size: clamp(2.1rem, 4vw, 3rem); }
 .auth-visual { aspect-ratio: 1; }
 .google-mark { width: 18px; height: 18px; flex: none; }
+.login-divider { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .82rem; }
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.login-hint { color: var(--muted); font-size: .86rem; text-align: center; }
+.login-hint strong { white-space: nowrap; }
+.passkey-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.passkey-form .field { flex: 1 1 15rem; }
+.passkey-form .action { flex: 1 0 auto; }
+#bao-mat { scroll-margin-top: 6rem; }
 
 .overview-workspace { display: grid; gap: 1rem; }
 .overview-banner {

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import AppFrame from '@/components/layout/AppFrame';
 import PageHeading from '@/components/layout/PageHeading';
 import Achievements from '@/components/profile/Achievements';
+import PasskeySettings from '@/components/profile/PasskeySettings';
 import { useAuth } from '@/hooks/useAuth';
 import { useStatistics } from '@/hooks/useStatistics';
 import api, { getApiErrorMessage } from '@/lib/api';
@@ -123,6 +124,7 @@ export default function ProfilePage() {
             </button>
           </section>
         </div>
+        <PasskeySettings key={user.id} />
         <div className="metric-grid" aria-label="Thống kê cá nhân">
           {metrics.map(({ label, value, icon }) => (
             <div className="panel metric" key={label}>

@@ -35,6 +35,16 @@ Tạo OAuth client loại **Web application** trong Google Cloud Console. Thêm 
 
 Mở ứng dụng bằng đúng tên miền trong callback. Người dùng mới được tạo hồ sơ khi đăng nhập Google lần đầu. Hồ sơ cũ giữ nguyên ID và dữ liệu nếu email xác minh trùng và được Google quản lý, chẳng hạn Gmail hoặc Google Workspace. Khi Google không xác định được quyền sở hữu email bên thứ ba, quản trị viên cần hỗ trợ liên kết hồ sơ cũ sau khi xác minh người dùng. Các phiên được cấp trước khi chuyển sang Google cần đăng nhập lại.
 
+## Đăng nhập cá nhân hóa bằng Passkey
+
+Đăng nhập với Google, mở **Hồ sơ → Bảo mật** và chọn **Thêm khóa đăng nhập**. Có thể đặt tên để dễ nhận biết từng khóa. Sau khi đăng xuất, chọn **Đăng nhập cá nhân hóa**. Trình duyệt sẽ cho chọn tài khoản nếu có nhiều khóa. Thiết bị quyết định dùng PIN, vân tay, nhận diện khuôn mặt hay khóa bảo mật. Planning không nhận mật khẩu máy, PIN hay dữ liệu sinh trắc học.
+
+- Dùng đúng địa chỉ của `GOOGLE_REDIRECT_URI`. Máy chủ lấy origin và tên miền WebAuthn (RP ID) từ URL này. Ví dụ, khi callback là `http://localhost:3000/api/auth/google/callback`, mở `http://localhost:3000`. Khi thử trên điện thoại, dùng tên miền HTTPS ổn định đã cấu hình. Khóa tạo cho localhost không dùng được trên tên miền production.
+- MongoDB lưu khóa công khai trong `passkeys` và yêu cầu xác thực dùng một lần trong `passkeychallenges`. Cần cho phép tạo chỉ mục duy nhất trên `credentialId` và chỉ mục TTL trên `expiresAt`. Yêu cầu hết hạn sau 3 phút. Không cần biến môi trường mới hay chuyển dữ liệu tài khoản cũ.
+- Việc thêm và thu hồi khóa yêu cầu phiên đăng nhập trong 5 phút gần nhất cùng cookie HttpOnly trên trình duyệt đó. Nếu được yêu cầu đăng nhập lại, chọn đúng tài khoản và thực hiện lại thao tác trong Hồ sơ.
+- Phiên đăng nhập bằng Google hoặc Passkey có hiệu lực 3 ngày (72 giờ) kể từ lúc đăng nhập. Các phiên đã cấp trước khi thay đổi thời hạn vẫn giữ thời điểm hết hạn ban đầu.
+- Nếu mất thiết bị, đăng nhập qua Google và chọn **Thu hồi** ở khóa tương ứng. Thao tác này ngăn lần đăng nhập tiếp theo bằng khóa đó, kể cả bản đồng bộ trên thiết bị khác. Phiên JWT đã cấp vẫn có hiệu lực đến khi hết hạn. Có thể xóa khóa đã thu hồi trong trình quản lý mật khẩu của thiết bị.
+
 ## Deploy trên Vercel
 
 1. Đưa toàn bộ source, gồm hai thư mục ứng dụng và `package-lock.json` ở gốc, vào **một Git repository** tại thư mục chứa README này. Git bỏ qua toàn bộ tệp môi trường, kể cả `.env.example`, và thư mục `release/`.

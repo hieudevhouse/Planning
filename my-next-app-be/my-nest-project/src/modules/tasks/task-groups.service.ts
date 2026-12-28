@@ -2,18 +2,53 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, mongo } from 'mongoose';
 import { SaveTaskGroupDto } from './dto/task-group.dto';
-import { TaskGroup, TaskGroupItem } from './schemas/task-group.schema';
+import { DailyPlan, TaskGroup, TaskGroupItem } from './schemas/task-group.schema';
+import { planningDay } from '../../common/planning-time';
 import { TasksService } from './tasks.service';
 
 @Injectable()
 export class TaskGroupsService {
   constructor(
     @InjectModel(TaskGroup.name) private readonly model: Model<TaskGroup>,
+    @InjectModel(DailyPlan.name) private readonly plans: Model<DailyPlan>,
     private readonly tasks: TasksService,
   ) {}
 
-  list(userId: string) {
-    return this.model.find({ userId }).sort({ name: 1 }).exec();
+  async list(userId: string) {
+    const [groups, plan] = await Promise.all([
+      this.model.find({ userId }).sort({ name: 1 }).lean(),
+      this.plans.findById(userId).lean(),
+    ]);
+    const selected = plan?.groupId === undefined
+      ? groups.find(group => /^(default|defaul|mặc định)$/iu.test(group.name))?._id
+      : plan.groupId;
+    return groups.map(group => ({ ...group, isDefault: group._id.equals(selected ?? null) }));
+  }
+
+  async setDefault(userId: string, id: string | null) {
+    const groupId = id === null ? null : (await this.findGroup(userId, id))._id;
+    await this.plans.updateOne({ _id: userId }, { $set: { groupId } }, { upsert: true });
+    return this.list(userId);
+  }
+
+  async today(userId: string) {
+    const date = planningDay();
+    const tasks = await this.tasks.findAll(userId, { date });
+    if (tasks.length) return { tasks };
+    const plan = await this.plans.findById(userId).lean();
+    if (plan?.lastApplied === date || plan?.groupId === null) return { tasks };
+    const filter = plan?.groupId ? { _id: plan.groupId } : { name: /^(default|defaul|mặc định)$/iu };
+    const group = await this.model.findOne({ userId, ...filter }).sort({ name: 1 }).lean();
+    if (!group?.tasks.length) return { tasks };
+    const result = await this.tasks.scheduleCopies(userId, date,
+      group.tasks.map(task => ({ ...task, group: group.name })), true);
+    // Keep an intentionally cleared day empty, even after switching groups or devices.
+    if (result.copied.length || result.existing.length) {
+      await this.plans.updateOne({ _id: userId }, {
+        $max: { lastApplied: date }, $setOnInsert: { groupId: group._id },
+      }, { upsert: true });
+    }
+    return { tasks: await this.tasks.findAll(userId, { date }), applied: result.copied.length ? group.name : undefined };
   }
 
   async save(userId: string, dto: SaveTaskGroupDto, id?: string) {

@@ -18,6 +18,7 @@ export interface Tasks {
 export type TaskGroupDraftItem = Omit<Task, 'completed' | 'group'>;
 
 export interface TaskGroup {
+  isDefault?: boolean;
   _id: string;
   name: string;
   tasks: (TaskGroupDraftItem & { _id: string })[];
@@ -37,6 +38,7 @@ export interface User {
 }
 
 export interface GoalEntry {
+  operation?: 'add' | 'subtract' | 'multiply' | 'divide';
   _id: string;
   amount: number;
   date: string;
@@ -44,6 +46,9 @@ export interface GoalEntry {
 }
 
 export interface Goal {
+  plan?: 'initial' | 'added';
+  createdAt?: string;
+  milestones?: { name: string; target: number }[];
   _id: string;
   name: string;
   description: string;

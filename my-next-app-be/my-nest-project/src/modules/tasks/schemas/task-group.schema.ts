@@ -35,3 +35,17 @@ export class TaskGroup {
 
 export const TaskGroupSchema = SchemaFactory.createForClass(TaskGroup);
 TaskGroupSchema.index({ userId: 1, name: 1 }, { unique: true });
+
+// One preference per account. A null group explicitly disables automatic scheduling.
+@Schema({ versionKey: false })
+export class DailyPlan {
+  @Prop({ type: Types.ObjectId, required: true })
+  _id: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId })
+  groupId?: Types.ObjectId | null;
+
+  @Prop()
+  lastApplied?: string;
+}
+export const DailyPlanSchema = SchemaFactory.createForClass(DailyPlan);

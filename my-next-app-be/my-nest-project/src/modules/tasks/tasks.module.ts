@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { Task, TaskSchema } from './schemas/task.schema';
-import { TaskGroup, TaskGroupSchema } from './schemas/task-group.schema';
+import { DailyPlan, DailyPlanSchema, TaskGroup, TaskGroupSchema } from './schemas/task-group.schema';
 import { TaskGroupsService } from './task-groups.service';
 
 @Module({
@@ -11,6 +11,7 @@ import { TaskGroupsService } from './task-groups.service';
     MongooseModule.forFeature([
       { name: Task.name, schema: TaskSchema },
       { name: TaskGroup.name, schema: TaskGroupSchema },
+      { name: DailyPlan.name, schema: DailyPlanSchema },
     ]),
   ],
   controllers: [TasksController],

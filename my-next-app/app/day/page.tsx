@@ -36,8 +36,6 @@ function DailyWorkspace() {
   const activeDate = parsedDate && Number.isFinite(parsedDate.valueOf()) && parsedDate.toISOString().slice(0, 10) === queryDate
     ? parsedDate.toISOString().slice(0, 10) : today;
   const planningTomorrow = activeDate === tomorrow;
-  const rangeStart = activeDate === tomorrow ? today : activeDate;
-  const rangeEnd = rangeStart === today ? tomorrow : rangeStart;
   const [schedule, setSchedule] = useState<ApiTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -59,15 +57,19 @@ function DailyWorkspace() {
     setLoading(true);
     setError('');
     try {
-      const filter = rangeStart === rangeEnd ? { date: rangeStart } : { startDate: rangeStart, endDate: rangeEnd };
-      const data = await taskApi.getAll(filter, signal);
-      if (version === readVersion.current && !signal?.aborted) setSchedule(data);
+      const { tasks, applied } = activeDate === today
+        ? await taskApi.today(signal)
+        : { tasks: await taskApi.getAll({ date: activeDate }, signal), applied: undefined };
+      if (version === readVersion.current && !signal?.aborted) {
+        setSchedule(tasks);
+        if (applied) setNotice('Đã tự thêm nhóm “' + applied + '” vào lịch hôm nay.');
+      }
     } catch (error) {
       if (version === readVersion.current && !signal?.aborted) setError(getApiErrorMessage(error, 'Không thể tải công việc.'));
     } finally {
       if (version === readVersion.current && !signal?.aborted) setLoading(false);
     }
-  }, [rangeStart, rangeEnd]);
+  }, [activeDate, today]);
 
   const loadTemplates = useCallback(async (signal?: AbortSignal) => {
     setGroupsLoading(true);
@@ -103,7 +105,8 @@ function DailyWorkspace() {
   const tasks = schedule.filter(task => task.date === activeDate).sort((a, b) => a.start - b.start);
   const completed = tasks.filter(task => task.completed).length;
   const groupLabels = Array.from(new Set([...templates.map(group => group.name), ...schedule.map(task => task.group ?? '').filter(Boolean)]));
-  const selectedGroup = templates.find(group => group._id === groupChoice);
+  const defaultGroup = templates.find(group => group.isDefault);
+  const selectedGroup = templates.find(group => group._id === groupChoice) ?? defaultGroup;
   const visibleResult = result?.date === activeDate ? result : null;
   const availableStarts = getOpenTaskSlots(tasks);
   const suggestedStart = availableStarts.find(start => start >= 9) ?? availableStarts[0];
@@ -117,7 +120,24 @@ function DailyWorkspace() {
   async function refreshAfterScheduling(outcome: ScheduleResult) {
     setResult(outcome);
     selectDay(outcome.date);
-    if (outcome.date >= rangeStart && outcome.date <= rangeEnd) await loadSchedule();
+    if (outcome.date === activeDate) await loadSchedule();
+  }
+
+  async function toggleDefault() {
+    if (!selectedGroup || busy) return;
+    setMutating(true);
+    setGroupsError('');
+    try {
+      const id = selectedGroup.isDefault ? null : selectedGroup._id;
+      setTemplates(await taskApi.setDefaultGroup(id));
+      setGroupChoice(selectedGroup._id);
+      setNotice(id ? 'Đã chọn “' + selectedGroup.name + '” làm nhóm mặc định.' : 'Đã tắt tự động thêm nhóm.');
+      if (id && activeDate === today && !tasks.length) await loadSchedule();
+    } catch (error) {
+      setGroupsError(getApiErrorMessage(error, 'Không lưu được nhóm mặc định.'));
+    } finally {
+      setMutating(false);
+    }
   }
 
   async function saveTask({ name, start, duration, priority, note, group }: Task, date?: string) {
@@ -237,16 +257,22 @@ function DailyWorkspace() {
             <h2 id="day-plan-title">Lập kế hoạch</h2>
             <div className="day-copy">
               <h3>Nhóm công việc</h3>
-              <p className="muted">Dùng lại cả nhóm cho ngày đang xem.</p>
+              <p className="day-default">
+                <strong>{defaultGroup ? 'Mặc định · ' + defaultGroup.name : 'Chưa chọn nhóm mặc định'}</strong>
+                Khi mở ngày hôm nay, nhóm mặc định sẽ tự thêm nếu lịch còn trống.
+              </p>
               {groupsError && <p className="status" role="alert">{groupsError} <button className="text-link" onClick={() => void loadTemplates()}>Thử lại</button></p>}
               {templates.length > 0 ? (
                 <>
                   <label className="field">Chọn nhóm công việc
                     <select className="control" value={selectedGroup?._id ?? ''} onChange={event => setGroupChoice(event.target.value)} disabled={busy}>
-                      <option value="">Chọn nhóm việc</option>
-                      {templates.map(group => <option key={group._id} value={group._id}>{group.name} · {formatNumber(group.tasks.length)} việc</option>)}
+                      {!defaultGroup && <option value="">Chọn nhóm việc</option>}
+                      {templates.map(group => <option key={group._id} value={group._id}>{group.name} · {formatNumber(group.tasks.length)} việc{group.isDefault ? ' · Mặc định' : ''}</option>)}
                     </select>
                   </label>
+                  {selectedGroup && <button className="text-link day-default-toggle" disabled={busy} onClick={toggleDefault}>
+                    {selectedGroup.isDefault ? 'Tắt tự động thêm nhóm' : 'Đặt làm mặc định'}
+                  </button>}
                   {selectedGroup && <details className="day-group-preview">
                     <summary>Xem các việc trong nhóm</summary>
                     <ul className="record-list">{selectedGroup.tasks.map(task => (
@@ -284,10 +310,11 @@ function DailyWorkspace() {
         onEdit={() => { setEditor({ date: detail.date, task: detail }); setDetail(null); }}
         onDelete={() => void changeTask('delete')} onToggleComplete={() => void changeTask('toggle')} />}
       {groupEditor && <TaskGroupEditor group={groupEditor.group} onClose={() => setGroupEditor(null)} onSave={group => {
-        setTemplates(current => [...current.filter(item => item._id !== group._id), group].sort((a, b) => a.name.localeCompare(b.name, 'vi')));
+        void loadTemplates();
         setGroupChoice(group._id);
         setGroupEditor(null);
         setNotice('Đã lưu nhóm. Bạn có thể áp dụng vào ngày đang xem.');
+        if (activeDate === today && !tasks.length) void loadSchedule();
       }} />}
       {showHistory && <CopyPreviousTasksModal today={today} tomorrow={tomorrow} onClose={() => setShowHistory(false)} onCopy={outcome => {
         setShowHistory(false);

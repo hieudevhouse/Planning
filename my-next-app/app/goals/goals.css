@@ -1,0 +1,116 @@
+.year-board { display: grid; gap: 1.4rem; align-content: start; font-variant-numeric: tabular-nums; }
+.year-board > *, .target-grid > *, .target-card > * { min-width: 0; }
+.annual-header, .goal-line, .goal-filters, .target-timing { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; }
+.annual-header h1 { font-size: clamp(2rem,4.2vw,3rem); font-weight: 760; letter-spacing: -.055em; line-height: 1.15; text-shadow: 0 2px 14px #0008; }
+.annual-header .action { margin-left: auto; }
+.year-switch { display: flex; align-items: center; border: 1px solid #839cb750; border-radius: .9rem; background: #0b1828ee; }
+.year-switch button { width: 40px; height: 42px; color: var(--muted); font-size: 1.55rem; }
+.year-switch button:hover { color: var(--primary); }
+.year-switch select { font-weight: 680; background: var(--surface); padding: .24rem; border-radius: .4rem; cursor: pointer; }
+.annual-overview {
+  display: grid; grid-template-columns: 1.15fr 1fr .65fr; align-items: center; isolation: isolate; position: relative;
+  overflow: hidden; gap: 2rem; padding: clamp(1.35rem,3vw,2.35rem);
+  border: 1px solid #43777b88; border-radius: 24px;
+  background: radial-gradient(ellipse at 100% 0%,#22696977,transparent 53%), linear-gradient(110deg,#0b2131,#102435 40%,#0d2535);
+  box-shadow: 0 20px 48px #02091333;
+}
+.annual-overall { display: flex; align-items: center; gap: clamp(.9rem,2vw,1.65rem); }
+.annual-overall p { font-size: .92rem; font-weight: 650; color: #a7c7d3; }
+.annual-overall h2 { margin: .32rem 0; font-weight: 730; font-size: clamp(1.65rem,2.6vw,2.25rem); letter-spacing: -.04em; line-height: 1.25; }
+.annual-overall h2 span { font-size: .94rem; font-weight: 500; letter-spacing: -.015em; white-space: nowrap; }
+.annual-overview small { color: #a6bfcd; display: block; font-size: .8rem; line-height: 1.45; }
+.annual-ring { flex: none; position: relative; display: grid; place-items: center; width: clamp(112px,11vw,148px); aspect-ratio: 1; }
+.annual-ring svg { width: 100%; position: absolute; transform: rotate(-90deg); overflow: visible; }
+.annual-ring circle { fill: none; stroke-width: 9; stroke: #254555; }
+.annual-ring circle + circle { stroke-linecap: round; stroke: var(--primary); filter: drop-shadow(0 0 6px #59edbf44); }
+.annual-ring strong { color: var(--primary); font-size: clamp(1.28rem,2vw,1.75rem); letter-spacing: -.045em; }
+.annual-breakdown { display: grid; gap: 1.15rem; }
+.annual-breakdown > div { display: grid; gap: .34rem; font-size: .93rem; font-weight: 550; }
+.annual-breakdown strong, .target-progress strong, .target-section .text-link { color: var(--goal-accent); }
+.annual-hills { width: 28%; position: absolute; right: 0; bottom: 0; z-index: -1; mask-image: linear-gradient(to right, transparent, black 28%); }
+.initial { --goal-accent: #76f2d3; }
+.added { --goal-accent: #c0abff; }
+.year-board .goal-track::-webkit-progress-value { background: var(--goal-accent); }
+.year-board .goal-track::-moz-progress-bar { background: var(--goal-accent); }
+.goal-filters .control { width: auto; font-size: .9rem; }
+.goal-filters .segmented, .goal-filters .control { background-color: #0b1726f5; }
+.goal-filters .segmented { min-width: 0; }
+.target-section { display: grid; gap: 1rem; }
+.target-section + .target-section { margin-top: .55rem; }
+.target-section h2 { display: flex; gap: .7rem; align-items: center; font-size: clamp(1.15rem,2.5vw,1.42rem); font-weight: 720; letter-spacing: -.03em; }
+.target-section h2::before { content: ''; height: 1.2em; width: 4px; border-radius: 2px; background: var(--goal-accent); }
+.target-section h2 span { background: #112339; color: var(--goal-accent); font-size: .82rem; border-radius: .5rem; padding: .12rem .55rem; }
+.target-section .text-link { min-height: 40px; }
+.target-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill,minmax(min(100%,350px),1fr)); align-items: start; }
+.target-card, .empty-plan {
+  display: grid; gap: .95rem; border: 1px solid #94adca40; border-radius: 19px; padding: clamp(1rem,2vw,1.35rem);
+  background: linear-gradient(135deg,color-mix(in srgb,var(--goal-accent) 5%,#102032) 0%, #0f1a2bf7 65%);
+  box-shadow: 0 10px 36px #02091038; overflow-wrap: anywhere;
+}
+.target-card.achieved { border-color: #68dbac66; }
+.target-card h3 { font-size: 1.28rem; font-weight: 720; letter-spacing: -.025em; line-height: 1.3; }
+.target-meta, .target-values small, .target-timing, .target-progress span, .target-step small, .step-builder p, .calc-preview small { color: var(--muted); font-size: .84rem; }
+.target-state { font-size: .76rem; font-weight: 630; border-radius: 20px; padding: .22rem .6rem; background: #233950; color: #baddff; }
+.target-state.finished { color: var(--success); background: var(--success-bg); }
+.target-state.late { color: #ffd398; background: #473523; }
+.target-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: .78rem .9rem; gap: .8rem; background: #081422b0; border-radius: 11px; }
+.target-values strong, .target-values small { display: block; }
+.target-values strong { margin-top: .2rem; font-size: 1rem; line-height: 1.35; }
+.target-values > div + div { border-left: 1px solid var(--line); padding-left: .85rem; }
+.target-progress { display: grid; gap: .48rem; }
+.target-progress strong { font-size: 1.12rem; font-weight: 720; }
+.target-progress .goal-track { height: 10px; }
+.target-timing { gap: .3rem .75rem; }
+.target-detail { padding-top: .7rem; border-top: 1px solid var(--line); }
+.target-detail summary { cursor: pointer; font-weight: 620; font-size: .89rem; color: #c1d4e7; }
+.target-step { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .7rem; align-items: center; margin-top: .9rem; }
+.target-step > span { display: grid; place-items: center; width: 24px; height: 24px; background: #24374c; font-size: .8rem; border-radius: 50%; }
+.target-step.checked > span { background: #194237; color: var(--success); }
+.target-step b { font-weight: 550; font-size: .87rem; }
+.target-step .goal-track { height: 4px; margin-top: .32rem; }
+.target-step .goal-line { gap: .25rem; }
+.target-card footer { border-top: 1px solid var(--line); padding-top: .95rem; }
+.target-card footer .action { padding-inline: .8rem; }
+.target-card footer .primary { flex: 1; background: var(--goal-accent); }
+.empty-plan { border: 1px dashed color-mix(in srgb,var(--goal-accent) 45%,transparent); justify-items: center; gap: .25rem; padding: 1.65rem; }
+.empty-plan:hover { border-color: var(--goal-accent); }
+.empty-plan > span { display: grid; place-items: center; width: 40px; height: 40px; background: #23394b; color: var(--goal-accent); font-size: 1.45rem; border-radius: 14px; margin-bottom: .45rem; }
+.empty-plan small { color: var(--muted); font-size: .9rem; }
+.goal-wrap, .calc-preview { overflow-wrap: anywhere; }
+.goal-form .segmented { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; }
+.goal-form .segmented button { white-space: normal; }
+.goal-form .math-options { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.math-options button { padding-inline: .2rem; }
+.math-options b { font-size: 1.2rem; vertical-align: middle; }
+.step-builder, .calc-preview { background: #0a1625; display: grid; gap: .65rem; padding: 1rem; border: 1px solid var(--line); border-radius: 13px; }
+.step-builder .text-link { justify-self: start; min-height: 32px; }
+.step-input { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) auto; gap: .4rem; }
+.calc-preview strong, .calc-preview b { color: var(--primary); font-size: 1.15rem; }
+@media (max-width: 1150px) {
+  .annual-overview { grid-template-columns: 1fr 1fr; }
+  .annual-hills { opacity: .23; width: 36%; }
+}
+@media (max-width: 760px) {
+  .year-board { gap: 1rem; }
+  .annual-overview { grid-template-columns: 1fr; gap: 1.35rem; padding: 1.1rem; }
+  .annual-hills { width: 70%; opacity: .22; }
+  .annual-overall h2 span { display: block; }
+  .annual-ring { width: 99px; }
+  .annual-ring strong { font-size: 1.15rem; }
+  .annual-header .action { width: 100%; margin-top: .35rem; }
+  .goal-filters .segmented { width: 100%; display: grid; grid-template-columns: auto auto auto; }
+  .goal-filters button { font-size: .8rem; padding-inline: .22rem; white-space: normal; }
+  .goal-filters .control { width: 100%; }
+  .goal-form .field-pair { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; }
+  .goal-form .control { min-width: 0; padding-inline: .55rem; }
+  .goal-form select.control { padding-right: 1.65rem; }
+  .math-options b { display: block; }
+  .step-builder { padding: .7rem; }
+  .target-card footer .action { padding-inline: .65rem; }
+  .target-section h2 { gap: .45rem; }
+}
+@media (max-width: 390px) {
+  .goal-form .field-pair { grid-template-columns: minmax(0,1fr); }
+  .target-values strong { font-size: .9rem; }
+  .goal-form .segmented button { padding-inline: .15rem; }
+}

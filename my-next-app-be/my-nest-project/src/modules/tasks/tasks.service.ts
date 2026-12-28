@@ -85,13 +85,14 @@ export class TasksService {
     return this.scheduleCopies(userId, date, source);
   }
 
-  async scheduleCopies(userId: string, date: string, source: ScheduleSource[]) {
+  async scheduleCopies(userId: string, date: string, source: ScheduleSource[], onlyIfEmpty = false) {
     if (!this.isValidDate(date)) throw new BadRequestException('Ngày đích không hợp lệ.');
     const owner = new Types.ObjectId(userId);
     const destination = await this.taskModel.find({ userId: owner, date }).exec();
     const copied: string[] = [];
     const existing: string[] = [];
     const conflicts: string[] = [];
+    if (onlyIfEmpty && destination.length) return { date, copied, existing, conflicts };
 
     for (const task of source) {
       const alreadyScheduled = destination.some(item =>

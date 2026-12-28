@@ -29,6 +29,13 @@ npm run test:e2e -w my-nest-project
 
 Có thể chạy Nest riêng để gỡ lỗi bằng `npm run dev:api`. Ở chế độ này, cấu hình nằm trong `.env` của workspace backend và cổng mặc định là `3001`.
 
+## Nhóm mặc định và mục tiêu
+
+- Trong **Hôm nay → Lập kế hoạch**, chọn một nhóm và bấm **Đặt làm mặc định**. Nếu chưa chọn, ứng dụng nhận diện nhóm tên `Default`, `Defaul` hoặc `Mặc định`. Mở Hôm nay hoặc Tổng quan sẽ tự điền lịch trống của ngày hiện tại theo giờ Việt Nam. Sau khi đã tự điền, nếu bạn xóa hết việc thì nhóm sẽ không tự thêm lại trong cùng ngày. Bạn vẫn có thể áp dụng nhóm thủ công.
+- Trong **Mục tiêu**, chọn năm, rồi thêm mục vào **Kế hoạch đầu năm** hoặc **Bổ sung trong năm**. Với dữ liệu cũ, mục được tạo trước hoặc trong tháng Một của năm bắt đầu được xếp vào kế hoạch đầu năm. Có thể đổi nhóm khi sửa mục tiêu chưa khóa.
+- Các mốc là chỉ tiêu lũy kế. Ví dụ, khi đạt 45 triệu đồng với hai mốc 30 và 60 triệu đồng, mốc thứ nhất hoàn thành và mốc thứ hai đạt 50%. Tiến độ chung là trung bình phần trăm của từng mục tiêu, giới hạn từ 0% đến 100% mỗi mục. Từng thẻ vẫn hiển thị phần vượt chỉ tiêu.
+- **Ghi nhận** áp dụng cộng, trừ, nhân hoặc chia theo thứ tự lưu. Với VNĐ, kết quả nhân và chia làm tròn đến đồng. Các đơn vị khác giữ tối đa 6 chữ số thập phân cho hai phép tính này. Xóa một lần ghi nhận sẽ tính lại các phép tính sau đó. Mục tiêu đã hoàn thành được khóa.
+
 ## Đăng nhập Google
 
 Tạo OAuth client loại **Web application** trong Google Cloud Console. Thêm `http://localhost:3000/api/auth/google/callback` vào **Authorized redirect URIs** và dùng đúng URL đó cho `GOOGLE_REDIRECT_URI`. Điền client ID và client secret vào `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`. Nếu ứng dụng đang ở chế độ Testing, thêm các tài khoản dùng thử vào danh sách Test users. [Hướng dẫn Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).

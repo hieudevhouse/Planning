@@ -57,7 +57,7 @@ api.interceptors.response.use(
     if (method && method !== 'get') {
       if (url === '/goals' || url?.startsWith('/goals/')) goalsRead.invalidate();
       if (url?.startsWith('/dashboard/')) appGroupsRead.invalidate();
-      if (url === '/tasks' || url?.startsWith('/tasks/') || url === '/statistics/check-in') {
+      if (url === '/tasks' || (url?.startsWith('/tasks/') && (url !== '/tasks/groups/today' || response.data?.applied)) || url === '/statistics/check-in') {
         remindersRead.invalidate();
         window.dispatchEvent(new Event(reminderChangeEvent));
       }
@@ -90,6 +90,12 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 
 // Task API
 export const taskApi = {
+  today: async (signal?: AbortSignal) => (
+    await api.post<{ tasks: ApiTask[]; applied?: string }>('/tasks/groups/today', {}, { signal })
+  ).data,
+  setDefaultGroup: async (id: string | null) => (
+    await api.post<TaskGroup[]>('/tasks/groups/' + (id ?? 'none') + '/default')
+  ).data,
   // Tạo task mới
   create: async (data: {
     name: string;

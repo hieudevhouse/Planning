@@ -1,220 +1,189 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import AppFrame from '@/components/layout/AppFrame';
-import PageHeading from '@/components/layout/PageHeading';
-import Modal from '@/components/ui/Modal';
-import NumberInput from '@/components/ui/NumberInput';
 import { useAuth } from '@/hooks/useAuth';
+import { usePlanningDate } from '@/hooks/usePlanningDate';
 import api, { getApiErrorMessage, goalsRead } from '@/lib/api';
-import { formatNumber as number, numberInputValue } from '@/lib/numbers';
-import { getPlanningDate } from '@/lib/planning-date';
+import { formatNumber } from '@/lib/numbers';
 import type { Goal } from '@/lib/types';
+import GoalCard from './GoalCard';
+import { GoalEditor, EntryEditor } from './GoalForms';
+import { planOf, plans, summarize, type Plan } from './presentation';
+import './goals.css';
 
-type Draft = Omit<Goal, '_id' | 'entries' | 'target'> & { target: string };
-const categories: Record<string, string> = { finance: 'Tài chính', career: 'Sự nghiệp', learning: 'Học tập', health: 'Sức khỏe', personal: 'Phát triển bản thân', business: 'Kinh doanh', other: 'Khác' };
-const blank = (): Draft => ({ name: '', description: '', category: 'personal', period: 'yearly', startDate: getPlanningDate(), deadline: getPlanningDate().slice(0, 4) + '-12-31', target: '1', unit: '', priority: 'medium', status: 'active' });
-const maxGoalAmount = 1_000_000_000_000_000;
+type Editor = { mode: 'edit'; goal?: Goal; plan: Plan } | { mode: 'entry'; goal: Goal };
+const groups: Plan[] = ['initial', 'added'];
+const statuses = [['all', 'Tất cả'], ['active', 'Chưa xong'], ['completed', 'Đã hoàn thành']];
+
+function Overview({ goals, year }: { goals: Goal[]; year: number }) {
+  const { count, done, percent } = summarize(goals);
+  return (
+    <section className="annual-overview" aria-label="Tiến độ cả năm">
+      <div className="annual-overall">
+        <div className="annual-ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" />
+            {percent > 0 && <circle cx="60" cy="60" r="52" pathLength="100" strokeDasharray={percent + ' 100'} />}
+          </svg>
+          <strong>{formatNumber(percent)}%</strong>
+        </div>
+        <div>
+          <p>Tiến độ năm {year}</p>
+          <h2>{done}/{count} <span>đã hoàn thành</span></h2>
+          <small>Trung bình tiến độ từng mục tiêu, tối đa 100% mỗi mục.</small>
+        </div>
+      </div>
+      <div className="annual-breakdown">
+        {groups.map(id => {
+          const stats = summarize(goals.filter(g => planOf(g) === id));
+          return <div key={id} className={id}>
+            <div className="goal-line"><span>{plans[id]}</span><strong>{formatNumber(stats.percent)}%</strong></div>
+            <progress className="goal-track" max={100} value={stats.percent} aria-label={plans[id]} />
+            <small>{stats.done}/{stats.count} mục tiêu hoàn thành</small>
+          </div>;
+        })}
+      </div>
+      <svg className="annual-hills" viewBox="0 0 340 160" fill="none" aria-hidden="true">
+        <circle cx="236" cy="64" r="47" fill="#67dfcd" opacity=".12" />
+        <circle cx="236" cy="64" r="36" fill="#8ce4d4" opacity=".13" />
+        <path d="M0 160 55 103 78 109 130 48 166 83 218 110 285 57 340 107V160Z" fill="#245363" />
+        <path d="m130 48 25 24-20-8-7 11-7-6-13 5z" fill="#7aa5ac" />
+        <path d="M0 160 84 131 120 136 210 42 245 91 263 85 340 137V160Z" fill="#267273" />
+        <path d="m210 42 35 49-25-12-14 9-5-18-26 9Z" fill="#a2e2dc" />
+        <path d="m210 42-12 66-64 52H90Z" fill="#113b4a" opacity=".56" />
+        <path d="M210 43V10" stroke="#c2ebe7" strokeWidth="2" />
+        <path d="M211 10q10-4 18 0t18-1l-4 7 4 7q-8 5-18 1t-18 0Z" fill="#77f9cc" />
+        <path d="M0 160 89 148 139 124 180 132 269 97 340 123V160Z" fill="#113440" />
+        <path d="M62 160 148 143 176 150 252 125 275 131 340 102V160Z" fill="#0d2434" />
+        <path d="M104 160Q266 119 219 109T210 59" stroke="#a5f8d6" strokeWidth="2" strokeDasharray="4 6" />
+      </svg>
+    </section>
+  );
+}
 
 export default function GoalsPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const today = usePlanningDate();
+  const [selectedYear, setYear] = useState<number>();
+  const year = selectedYear ?? Number(today.slice(0, 4));
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [entryGoal, setEntryGoal] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
-  const [entryDate, setEntryDate] = useState(getPlanningDate);
-  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const refreshId = useRef(0);
-
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('all');
+  const [period, setPeriod] = useState('all');
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const request = useRef(0);
   const refresh = useCallback(async () => {
-    const id = ++refreshId.current;
+    const id = ++request.current;
     setError('');
     try {
       const data = await goalsRead.get();
-      if (id === refreshId.current) setGoals(data);
+      if (id === request.current) setGoals(data);
     } catch (error) {
-      if (id === refreshId.current) setError(getApiErrorMessage(error, 'Không thể tải mục tiêu.'));
+      if (id === request.current) setError(getApiErrorMessage(error, 'Không thể tải mục tiêu.'));
     } finally {
-      if (id === refreshId.current) setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, []);
-  useEffect(() => { if (!authLoading && !user) router.replace('/login'); else if (user) void refresh(); }, [authLoading, user, router, refresh]);
-  const change = (key: keyof Draft, value: string) => setDraft(current => current ? { ...current, [key]: value } : current);
-  async function save(event: FormEvent) {
-    event.preventDefault(); if (!draft || busy) return;
-    const data = { ...draft, target: numberInputValue(draft.target) };
-    if (draft.status === 'completed' && !window.confirm('Hoàn thành và khóa mục tiêu này? Bạn vẫn có thể xem lại lịch sử ghi nhận.')) return;
-    setBusy(true); setError('');
-    try { if (editing) await api.patch(`/goals/${editing}`, data); else await api.post('/goals', data); setDraft(null); setEditing(null); await refresh(); }
-    catch (e) { setError(getApiErrorMessage(e, 'Không thể lưu mục tiêu.')); }
+  useEffect(() => {
+    if (!authLoading && !user) router.replace('/login');
+    else if (user) void refresh();
+  }, [authLoading, user, router, refresh]);
+
+  function open(next: Editor | null) {
+    if (busy) return;
+    setEditor(next);
+    setError('');
+  }
+
+  async function submit(data: object) {
+    if (!editor || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { data: goal } = editor.mode === 'entry'
+        ? await api.post<Goal>('/goals/' + editor.goal._id + '/entries', data)
+        : editor.goal ? await api.patch<Goal>('/goals/' + editor.goal._id, data) : await api.post<Goal>('/goals', data);
+      setEditor(null);
+      if (goal.startDate.slice(0, 4) > String(year) || goal.deadline.slice(0, 4) < String(year)) setYear(Number(goal.startDate.slice(0, 4)));
+      if (period !== goal.period) setPeriod('all');
+      if ((status === 'completed') !== (goal.status === 'completed')) setStatus('all');
+      toast.success(goal.status === 'completed' ? 'Đã hoàn thành mục tiêu!' : 'Đã lưu tiến độ và kế hoạch.');
+      await refresh();
+    } catch (error) {
+      setError(getApiErrorMessage(error, 'Không thể lưu thay đổi.'));
+    } finally { setBusy(false); }
+  }
+
+  async function remove(goal: Goal, entryId?: string) {
+    if (busy || !window.confirm(entryId ? 'Xóa lần ghi nhận và tính lại các phép tính sau đó?' : 'Xóa mục tiêu và toàn bộ lịch sử ghi nhận?')) return;
+    setBusy(true);
+    try {
+      await api.delete('/goals/' + goal._id + (entryId ? '/entries/' + entryId : ''));
+      await refresh();
+    } catch (error) { setError(getApiErrorMessage(error, 'Không thể xóa.')); }
     finally { setBusy(false); }
   }
-  async function remove(id: string) {
-    if (!window.confirm('Xóa mục tiêu và toàn bộ lịch sử ghi nhận của mục tiêu này?')) return;
-    try { await api.delete(`/goals/${id}`); await refresh(); } catch (e) { setError(getApiErrorMessage(e, 'Không thể xóa mục tiêu.')); }
-  }
-  async function record(event: FormEvent) {
-    event.preventDefault(); if (!entryGoal || busy) return;
-    setBusy(true); setError('');
-    try { await api.post(`/goals/${entryGoal}/entries`, { amount: numberInputValue(amount), date: entryDate, note }); setEntryGoal(null); setAmount(''); setNote(''); await refresh(); }
-    catch (e) { setError(getApiErrorMessage(e, 'Không thể ghi nhận tiến độ.')); }
-    finally { setBusy(false); }
-  }
-  async function removeEntry(goalId: string, entryId: string) {
-    if (!window.confirm('Xóa lần ghi nhận này?')) return;
-    try { await api.delete(`/goals/${goalId}/entries/${entryId}`); await refresh(); } catch (e) { setError(getApiErrorMessage(e, 'Không thể xóa lần ghi nhận.')); }
-  }
+
   if (authLoading || !user) return <p className="loading-state" role="status">Đang tải mục tiêu…</p>;
-
-  const visible = goals.filter(goal => filter === 'all' || goal.period === filter);
-  const achieved = goals.filter(goal => goal.status === 'completed').length;
-  const metrics = [
-    { label: 'Mục tiêu năm', value: goals.filter(goal => goal.period === 'yearly').length, icon: 'fa-calendar-days' },
-    { label: 'Mục tiêu tháng', value: goals.filter(goal => goal.period === 'monthly').length, icon: 'fa-calendar' },
-    { label: 'Đã hoàn thành', value: achieved, icon: 'fa-circle-check' },
-  ];
-  const startDraft = () => { setError(''); setEditing(null); setDraft(blank()); };
-
+  const annual = goals.filter(g => g.startDate <= year + '-12-31' && g.deadline >= year + '-01-01');
+  const visible = annual.filter(g => (period === 'all' || g.period === period) &&
+    (status === 'all' || (status === 'completed') === (g.status === 'completed')));
+  const form = { busy, error, close: () => open(null), submit };
+  const filtered = status !== 'all' || period !== 'all';
   return (
     <AppFrame>
-      <main id="main-content" tabIndex={-1} className="workspace">
-        <PageHeading title="Mục tiêu" description="Đặt chỉ tiêu và theo dõi tiến độ theo tháng hoặc theo năm." actions={
-          <button className="action primary" onClick={startDraft}><i className="fa-solid fa-plus" aria-hidden="true" /> Tạo mục tiêu</button>
-        } />
-        {error && !draft && !entryGoal && <p className="status" role="alert">{error}</p>}
-        <div className="metric-grid goals-metrics" aria-label="Thống kê mục tiêu">
-          {metrics.map(({ label, value, icon }) => (
-            <div className="panel metric" key={label}>
-              <span className="metric-icon"><i className={'fa-solid ' + icon} aria-hidden="true" /></span>
-              <div><span>{label}</span><strong>{loading ? '—' : number(value)}</strong></div>
+      <main className="workspace year-board" id="main-content" tabIndex={-1}>
+        <header className="annual-header">
+          <h1>Mục tiêu</h1>
+          <div className="year-switch">
+            <button aria-label="Năm trước" disabled={year <= 1900} onClick={() => setYear(year - 1)}>‹</button>
+            <select value={year} aria-label="Chọn năm" onChange={e => setYear(Number(e.target.value))}>
+              {Array.from({ length: 201 }, (_, i) => 2100 - i).map(y => <option key={y}>{y}</option>)}
+            </select>
+            <button aria-label="Năm sau" disabled={year >= 2100} onClick={() => setYear(year + 1)}>›</button>
+          </div>
+          <button className="action primary" disabled={busy} onClick={() => open({ mode: 'edit', plan: year + '-01' < today.slice(0, 7) ? 'added' : 'initial' })}>+ Thêm mục tiêu</button>
+        </header>
+        {error && !editor && <p role="alert" className="status">{error} <button className="text-link" onClick={refresh}>Tải lại</button></p>}
+        {loading ? <p className="panel empty" role="status">Đang tải mục tiêu…</p> : <>
+          <Overview year={year} goals={annual} />
+          <div className="goal-filters">
+            <div className="segmented" aria-label="Tình trạng">
+              {statuses.map(([key, label]) => <button key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label}</button>)}
             </div>
-          ))}
-        </div>
-        <div className="section-heading goals-heading">
-          <h2>Danh sách mục tiêu</h2>
-          <div className="segmented" aria-label="Loại mục tiêu">
-            {[['all', 'Tất cả'], ['yearly', 'Năm'], ['monthly', 'Tháng']].map(([value, label]) => (
-              <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
-            ))}
+            <select className="control" aria-label="Kỳ mục tiêu" value={period} onChange={e => setPeriod(e.target.value)}>
+              <option value="all">Tất cả các kỳ</option><option value="yearly">Mục tiêu năm</option><option value="monthly">Mục tiêu tháng</option>
+            </select>
           </div>
-        </div>
-        {loading ? <p className="panel empty" role="status">Đang tải mục tiêu…</p> : !visible.length ? (
-          <div className="panel empty">{goals.length ? 'Chưa có mục tiêu trong bộ lọc này.' : 'Tạo mục tiêu đầu tiên để bắt đầu theo dõi tiến độ.'}</div>
-        ) : (
-          <div className="goals-grid">
-            {visible.map(goal => {
-              const completed = goal.entries.reduce((sum, entry) => sum + entry.amount, 0);
-              const locked = goal.status === 'completed';
-              const remaining = Math.max(0, goal.target - completed);
-              const progress = Math.min(100, completed / goal.target * 100);
-              const currentDate = getPlanningDate();
-              const planStart = goal.startDate > currentDate ? goal.startDate : currentDate;
-              const days = Math.max(0, Math.floor((Date.parse(goal.deadline + 'T00:00:00Z') - Date.parse(planStart + 'T00:00:00Z')) / 86400000) + 1);
-              const status = goal.status === 'paused' ? 'Tạm dừng' : goal.status === 'completed' ? 'Hoàn thành' : 'Đang thực hiện';
-
-              return (
-                <article className={'panel goal-card' + (locked ? ' goal-completed' : '')} key={goal._id}>
-                  <div className="goal-top">
-                    <span className="tag">{categories[goal.category]} · {goal.period === 'yearly' ? 'Năm' : 'Tháng'}</span>
-                    {!locked && <span className="tag">{status}</span>}
-                  </div>
-                  <div>
-                    <h3>{goal.name}</h3>
-                    {goal.description && <p className="muted goal-description">{goal.description}</p>}
-                  </div>
-                  {locked && (
-                    <div className="goal-completion">
-                      <span className="goal-check" aria-hidden="true"><i className="fa-solid fa-check" /></span>
-                      <div><strong>Đã hoàn thành</strong><span><i className="fa-solid fa-lock" aria-hidden="true" /> Mục tiêu đã khóa</span></div>
-                    </div>
-                  )}
-                  {!locked && <>
-                    <div className="goal-progress-label"><span>Tiến độ</span><strong>{number(Math.round(progress * 100) / 100)}%</strong></div>
-                    <progress className="goal-track" value={progress} max={100} aria-label={'Tiến độ ' + goal.name} />
-                  </>}
-                  <div className="goal-numbers">
-                    {locked && <span>Đã ghi nhận</span>}
-                    <strong>{number(completed)} / {number(goal.target)} {goal.unit}</strong>
-                    {!locked && <span>Còn {number(remaining)} {goal.unit}</span>}
-                  </div>
-                  {!locked && <><div className="goal-dates">
-                    <p>Hạn {goal.deadline.split('-').reverse().join('/')} · {days ? `còn ${number(days)} ngày` : 'đã hết hạn'}</p>
-                    {days > 0 && remaining > 0 && <p>Cần trung bình {number(Math.round(remaining / days * 100) / 100)} {goal.unit}/ngày</p>}
-                  </div>
-                  <div className="actions goal-actions">
-                    <button className="action primary" onClick={() => { setError(''); setAmount(''); setNote(''); setEntryGoal(goal._id); setEntryDate(getPlanningDate()); }}>Ghi nhận</button>
-                    <button className="action quiet" onClick={() => {
-                      const { _id, entries, target, ...rest } = goal;
-                      void entries;
-                      setError('');
-                      setDraft({ ...rest, target: target.toLocaleString('vi-VN', { useGrouping: false, maximumFractionDigits: 20 }) });
-                      setEditing(_id);
-                    }}>Sửa</button>
-                    <button className="action quiet danger" onClick={() => void remove(goal._id)}>Xóa</button>
-                  </div></>}
-                  {goal.entries.length > 0 && (
-                    <details className="goal-history">
-                      <summary>Lịch sử ghi nhận ({number(goal.entries.length)})</summary>
-                      {[...goal.entries].reverse().map(entry => (
-                        <div className="record" key={entry._id}>
-                          <div className="record-body">{entry.date.split('-').reverse().join('/')} · +{number(entry.amount)} {goal.unit}{entry.note && <small>{entry.note}</small>}</div>
-                          {!locked && <button className="action quiet danger" onClick={() => void removeEntry(goal._id, entry._id)}>Xóa</button>}
-                        </div>
-                      ))}
-                    </details>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-
-        {draft && (
-          <Modal title={editing ? 'Chỉnh sửa mục tiêu' : 'Tạo mục tiêu'} onClose={() => { setDraft(null); setError(''); }} wide>
-            <form className="form-grid" onSubmit={save}>
-              {error && <p className="status" role="alert">{error}</p>}
-              <label className="field">Tên mục tiêu<input className="control" required maxLength={200} value={draft.name} onChange={event => change('name', event.target.value)} /></label>
-              <label className="field">Mô tả<textarea className="control" maxLength={2000} value={draft.description} onChange={event => change('description', event.target.value)} /></label>
-              <div className="field-pair">
-                <label className="field">Danh mục<select className="control" value={draft.category} onChange={event => change('category', event.target.value)}>
-                  {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select></label>
-                <label className="field">Loại<select className="control" value={draft.period} onChange={event => change('period', event.target.value)}>
-                  <option value="yearly">Mục tiêu năm</option><option value="monthly">Mục tiêu tháng</option>
-                </select></label>
-                <label className="field">Bắt đầu<input className="control" type="date" required value={draft.startDate} onChange={event => change('startDate', event.target.value)} /></label>
-                <label className="field">Hạn hoàn thành<input className="control" type="date" required min={draft.startDate} value={draft.deadline} onChange={event => change('deadline', event.target.value)} /></label>
-                <label className="field">Chỉ tiêu<NumberInput className="control" decimal min={0.000001} max={maxGoalAmount} required value={draft.target} onValueChange={value => change('target', value)} /></label>
-                <label className="field">Đơn vị<input className="control" required maxLength={30} value={draft.unit} onChange={event => change('unit', event.target.value)} /></label>
-                <label className="field">Ưu tiên<select className="control" value={draft.priority} onChange={event => change('priority', event.target.value)}>
-                  <option value="low">Thấp</option><option value="medium">Vừa</option><option value="high">Cao</option>
-                </select></label>
-                <label className="field">Trạng thái<select className="control" value={draft.status} onChange={event => change('status', event.target.value)}>
-                  <option value="active">Đang thực hiện</option><option value="paused">Tạm dừng</option><option value="completed">Hoàn thành</option>
-                </select></label>
-              </div>
-              <button className="action primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu mục tiêu'}</button>
-            </form>
-          </Modal>
-        )}
-        {entryGoal && (
-          <Modal title="Ghi nhận tiến độ" onClose={() => { setEntryGoal(null); setError(''); }}>
-            <form className="form-grid" onSubmit={record}>
-              {error && <p className="status" role="alert">{error}</p>}
-              <label className="field">Số lượng đã thực hiện<NumberInput className="control" decimal min={0.000001} max={maxGoalAmount} required value={amount} onValueChange={setAmount} /></label>
-              <label className="field">Ngày<input className="control" type="date" required value={entryDate} onChange={event => setEntryDate(event.target.value)} /></label>
-              <label className="field">Ghi chú<input className="control" maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
-              <button className="action primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu ghi nhận'}</button>
-            </form>
-          </Modal>
-        )}
+          {groups.map(id => {
+            const items = visible.filter(g => planOf(g) === id);
+            if (!items.length && filtered) return null;
+            return <section key={id} className={'target-section ' + id}>
+              <header className="goal-line">
+                <h2>{plans[id]} <span>{items.length}</span></h2>
+                {!!items.length && <button className="text-link" disabled={busy} onClick={() => open({ mode: 'edit', plan: id })}>+ Thêm</button>}
+              </header>
+              {items.length ? <div className="target-grid">
+                {items.map(goal => <GoalCard key={goal._id} goal={goal} today={today} busy={busy}
+                  edit={() => open({ mode: 'edit', plan: id, goal })} record={() => open({ mode: 'entry', goal })}
+                  remove={entry => remove(goal, entry)} />)}
+              </div> : <button className="empty-plan" disabled={busy} onClick={() => open({ mode: 'edit', plan: id })}>
+                <span aria-hidden="true">+</span>
+                <strong>{id === 'initial' ? 'Lập kế hoạch đầu năm' : 'Bổ sung mục tiêu mới'}</strong>
+                <small>{id === 'initial' ? 'Đặt chỉ tiêu và chia thành các mốc nhỏ.' : 'Theo dõi riêng những mục tiêu phát sinh trong năm.'}</small>
+              </button>}
+            </section>;
+          })}
+          {filtered && !visible.length && <div className="panel empty">Chưa có mục tiêu phù hợp. <button className="text-link" onClick={() => { setStatus('all'); setPeriod('all'); }}>Xóa bộ lọc</button></div>}
+        </>}
+        {editor?.mode === 'edit' && <GoalEditor {...form} goal={editor.goal} plan={editor.plan} year={year} />}
+        {editor?.mode === 'entry' && <EntryEditor {...form} goal={editor.goal} />}
       </main>
     </AppFrame>
   );

@@ -41,6 +41,9 @@
 .day-moon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: .7rem; background: var(--day-surface); color: var(--day-accent); }
 .day-copy { display: grid; justify-items: start; gap: .65rem; width: 100%; padding-top: .85rem; border-top: 1px solid var(--line); }
 .day-copy h3 { font-weight: 700; }
+.day-default { width: 100%; padding: .8rem .9rem; border-radius: .85rem; color: var(--muted); background: #081625aa; font-size: .85rem; overflow-wrap: anywhere; }
+.day-default strong { display: block; color: var(--day-accent); margin-bottom: .2rem; }
+.day-default-toggle { min-height: 36px; color: var(--day-accent); }
 .day-copy .field { width: 100%; }
 .day-empty-group { color: var(--muted); font-size: .88rem; }
 .day-group-preview { width: 100%; color: var(--muted); font-size: .9rem; }

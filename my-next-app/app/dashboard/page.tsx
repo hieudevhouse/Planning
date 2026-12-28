@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AppFrame from '@/components/layout/AppFrame';
 import { useAuth } from '@/hooks/useAuth';
-import api, { getApiErrorMessage, goalsRead } from '@/lib/api';
+import { getApiErrorMessage, goalsRead, taskApi } from '@/lib/api';
 import type { Goal, Task } from '@/lib/types';
 import { formatNumber } from '@/lib/numbers';
 import { formatTaskTime } from '@/lib/utils';
 import { formatPlanningDate } from '@/lib/planning-date';
 import { usePlanningDate } from '@/hooks/usePlanningDate';
+import { goalProgress } from 'my-nest-project/goal-math';
 
 export default function DashboardPage() {
   const { user, loading } = useAuth();
@@ -25,8 +26,8 @@ export default function DashboardPage() {
     if (!loading && !user) router.replace('/login');
     if (!user) return;
     const controller = new AbortController();
-    Promise.all([goalsRead.get(), api.get<Task[]>('/tasks', { params: { date: dateKey }, signal: controller.signal })])
-      .then(([goals, { data }]) => {
+    Promise.all([goalsRead.get(), taskApi.today(controller.signal)])
+      .then(([goals, { tasks: data }]) => {
         if (!controller.signal.aborted) {
           setGoals(goals);
           setTasks(data);
@@ -102,12 +103,11 @@ export default function DashboardPage() {
               nextGoals.length ? (
                 <ul className="record-list">
                   {nextGoals.map(goal => {
-                    const value = goal.entries.reduce((sum, entry) => sum + entry.amount, 0);
-                    const percent = Math.round(Math.min(100, value / goal.target * 100));
+                    const { bar, percent } = goalProgress(goal);
                     return (
                       <li className="dashboard-goal" key={goal._id}>
-                        <div className="goal-progress-label"><strong>{goal.name}</strong><span>{percent}%</span></div>
-                        <progress className="goal-track" value={percent} max={100} aria-label={goal.name} />
+                        <div className="goal-progress-label"><strong>{goal.name}</strong><span>{formatNumber(percent)}%</span></div>
+                        <progress className="goal-track" value={bar} max={100} aria-label={goal.name} />
                         <small className="muted">Hạn {goal.deadline.split('-').reverse().join('/')}</small>
                       </li>
                     );

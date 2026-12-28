@@ -66,6 +66,18 @@ export class TasksController {
     return this.groupsService.save(user.userId, dto);
   }
 
+  @Post('groups/today')
+  @HttpCode(200)
+  today(@CurrentUser() user: AuthenticatedUser) {
+    return this.groupsService.today(user.userId);
+  }
+
+  @Post('groups/:id/default')
+  @HttpCode(200)
+  setDefault(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.groupsService.setDefault(user.userId, id === 'none' ? null : id);
+  }
+
   @Patch('groups/:id')
   updateGroup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: SaveTaskGroupDto) {
     return this.groupsService.save(user.userId, dto, id);
